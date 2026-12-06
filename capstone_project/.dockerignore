@@ -7,3 +7,4 @@ outputs
 data/index
 .pytest_cache
 tests
+models

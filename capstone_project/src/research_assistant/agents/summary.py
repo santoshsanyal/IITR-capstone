@@ -37,7 +37,7 @@ class SummaryAgent:
                 f"\n\n=== Previous draft (rejected by the reviewer) ===\n{previous}\n\n"
                 f"=== Reviewer feedback — address all of it ===\n{feedback}"
             )
-        body = complete(SYSTEM, prompt, effort="high")
+        body = complete(SYSTEM, prompt, effort="high", where=self.name)
         if body is None:
             body = self._offline(research, trend, table_md, sources, feedback)
         return {"agent": self.name, "brief": self._wrap(query, sectors, body)}

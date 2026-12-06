@@ -44,7 +44,7 @@ class RouterAgent:
 
     def route(self, query: str) -> RouteDecision:
         heuristic = self._heuristic(query)
-        raw = complete(SYSTEM, query, effort="low", max_tokens=2000)
+        raw = complete(SYSTEM, query, effort="low", max_tokens=2000, where=self.name)
         if raw:
             m = re.search(r"\{.*\}", raw, re.S)
             try:

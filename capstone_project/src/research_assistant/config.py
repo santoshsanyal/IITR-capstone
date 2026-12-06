@@ -32,6 +32,15 @@ class Settings:
     data_dir: Path = field(default_factory=lambda: _path("DATA_DIR", "data"))
     output_dir: Path = field(default_factory=lambda: _path("OUTPUT_DIR", "outputs"))
     top_k: int = field(default_factory=lambda: int(os.getenv("TOP_K", "6")))
+    # RAG: "auto" = FAISS + fastembed embeddings, falling back to TF-IDF if unavailable
+    embedding_backend: str = field(default_factory=lambda: os.getenv("EMBEDDING_BACKEND", "auto").lower())
+    embedding_model: str = field(default_factory=lambda: os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"))
+    model_cache_dir: Path = field(default_factory=lambda: _path("MODEL_CACHE_DIR", "models"))
+    # Error handling
+    llm_max_retries: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_RETRIES", "3")))
+    llm_timeout_s: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "120")))
+    max_query_chars: int = field(default_factory=lambda: int(os.getenv("MAX_QUERY_CHARS", "1000")))
+    max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "10")))
 
     @property
     def raw_dir(self) -> Path:

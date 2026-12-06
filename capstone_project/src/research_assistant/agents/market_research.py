@@ -44,7 +44,7 @@ class MarketResearchAgent:
                     hits.append(h)
         hits = hits[: 6 * len(sectors) + 4]
         prompt = f"Request: {query}\nSectors: {', '.join(sectors)}\n\nExcerpts:\n{format_context(hits)}"
-        findings = complete(SYSTEM, prompt, effort="medium")
+        findings = complete(SYSTEM, prompt, effort="medium", where=self.name)
         if findings is None:
             findings = self._offline(sectors, hits)
         return {"agent": self.name, "findings": findings, "sources": hits}

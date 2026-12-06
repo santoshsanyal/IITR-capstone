@@ -1,4 +1,8 @@
-"""File storage: Amazon S3 when S3_BUCKET is set (credentials from the EC2 IAM role), else local disk."""
+"""File storage: Amazon S3 when S3_BUCKET is set (credentials from the EC2 IAM role), else local disk.
+
+Every S3 call is retried with exponential back-off (3 attempts). If saving a brief to S3 still fails,
+the brief is written to local disk instead so an approved brief is never lost.
+"""
 from __future__ import annotations
 
 import logging
@@ -8,6 +12,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .config import settings
+from .resilience import events, retry
 
 log = logging.getLogger(__name__)
 
@@ -38,9 +43,11 @@ class Storage:
         name = f"brief_{ts}_{_slug(query)}.md"
         if self._s3:
             key = self._key("briefs", name)
-            self._s3.put_object(Bucket=self.bucket, Key=key, Body=markdown.encode("utf-8"),
-                                ContentType="text/markdown", ServerSideEncryption="AES256")
-            return f"s3://{self.bucket}/{key}"
+            try:
+                self._put(key, markdown.encode("utf-8"), "text/markdown")
+                return f"s3://{self.bucket}/{key}"
+            except Exception as e:
+                events.add(f"Storage: S3 upload failed after retries ({e.__class__.__name__}) — saved locally instead.")
         path = settings.output_dir / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(markdown, encoding="utf-8")
@@ -53,9 +60,16 @@ class Storage:
         local.parent.mkdir(parents=True, exist_ok=True)
         local.write_bytes(data)
         if self._s3:
-            self._s3.put_object(Bucket=self.bucket, Key=self._key("raw", "uploads", safe), Body=data,
-                                ServerSideEncryption="AES256")
+            try:
+                self._put(self._key("raw", "uploads", safe), data)
+            except Exception as e:
+                events.add(f"Storage: could not mirror {safe} to S3 ({e.__class__.__name__}); kept locally.")
         return local
+
+    @retry(attempts=3, base_delay=0.5)
+    def _put(self, key: str, body: bytes, content_type: str = "application/octet-stream") -> None:
+        self._s3.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType=content_type,
+                            ServerSideEncryption="AES256")
 
     def sync_raw_to_s3(self) -> int:
         """Upload every file under data/raw to s3://bucket/prefix/raw/ (used after data generation)."""
@@ -64,8 +78,9 @@ class Storage:
         n = 0
         for p in settings.raw_dir.rglob("*"):
             if p.is_file():
-                self._s3.upload_file(str(p), self.bucket, self._key("raw", str(p.relative_to(settings.raw_dir))),
-                                     ExtraArgs={"ServerSideEncryption": "AES256"})
+                retry(attempts=3)(self._s3.upload_file)(
+                    str(p), self.bucket, self._key("raw", str(p.relative_to(settings.raw_dir))),
+                    ExtraArgs={"ServerSideEncryption": "AES256"})
                 n += 1
         return n
 
@@ -83,7 +98,7 @@ class Storage:
                     continue
                 dest = settings.raw_dir / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                self._s3.download_file(self.bucket, obj["Key"], str(dest))
+                retry(attempts=3)(self._s3.download_file)(self.bucket, obj["Key"], str(dest))
                 n += 1
         return n
 

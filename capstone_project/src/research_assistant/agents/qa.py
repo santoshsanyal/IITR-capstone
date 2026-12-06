@@ -32,7 +32,7 @@ class RAGQAAgent:
             hits = self.store.search(retrieval_q, k=settings.top_k)
         context = format_context(hits)
         prompt = f"Context:\n{context}\n\nQuestion: {query}"
-        text = complete(SYSTEM, prompt, effort="low", history=memory.as_messages() if memory else None)
+        text = complete(SYSTEM, prompt, effort="low", history=memory.as_messages() if memory else None, where=self.name)
         if text is None:
             text = self._offline(query, hits)
         if memory:

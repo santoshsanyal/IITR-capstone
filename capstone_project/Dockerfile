@@ -10,6 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+# Bake the embedding model into the image so EC2 needs no model download at start-up
+ENV MODEL_CACHE_DIR=/app/models
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/app/models')"
+
 COPY . .
 RUN useradd -m appuser && mkdir -p data outputs && chown -R appuser /app
 USER appuser
